@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>TraveltonPulse — Stop guessing. Start going.</title>
+<meta name="description" content="AI crowd forecasts and hidden-gem discovery for Tokyo. Know when to go, where to go instead, and help local communities thrive."/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#050c1a;--surface:#0a1628;--card:#0f1e35;--border:rgba(255,255,255,0.07);
+  --teal:#0ea5e9;--teal-l:#38bdf8;--blue:#3b82f6;--green:#10b981;--yellow:#f59e0b;
+  --text:#e2eaf4;--muted:rgba(226,234,244,0.5);--r:14px;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+
+/* ─── NAV ─── */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 48px;height:64px;
+  background:rgba(5,12,26,0.85);backdrop-filter:blur(24px) saturate(1.6);
+  border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1rem;letter-spacing:-.01em}
+.logo-pulse{width:10px;height:10px;border-radius:50%;background:var(--teal);
+  box-shadow:0 0 8px var(--teal);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.75)}}
+.nav-cta{padding:8px 20px;border-radius:8px;background:var(--teal);color:#fff;
+  font-size:.875rem;font-weight:600;text-decoration:none;transition:opacity .15s}
+.nav-cta:hover{opacity:.85}
+
+/* ─── HERO ─── */
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;padding:80px 24px 60px;position:relative}
+.hero::before{content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 80% 60% at 50% 20%,rgba(14,165,233,.12) 0%,transparent 70%);
+  pointer-events:none}
+
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;
+  border-radius:20px;border:1px solid rgba(14,165,233,.3);
+  background:rgba(14,165,233,.07);color:var(--teal-l);
+  font-size:.78rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  margin-bottom:24px}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:pulse 2s ease-in-out infinite}
+
+h1{font-family:'DM Serif Display',Georgia,serif;font-size:clamp(2.8rem,7vw,5rem);
+  line-height:1.08;letter-spacing:-.02em;max-width:800px;
+  background:linear-gradient(160deg,#fff 40%,rgba(56,189,248,.7));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-bottom:20px}
+h1 em{font-style:italic}
+
+.hero-sub{font-size:1.15rem;color:var(--muted);line-height:1.7;max-width:540px;margin-bottom:40px}
+
+/* CTA form */
+.cta-form{display:flex;gap:8px;max-width:420px;width:100%}
+.cta-form input[type=email]{flex:1;padding:14px 18px;border-radius:10px;
+  border:1px solid var(--border);background:var(--card);color:var(--text);
+  font-size:.95rem;font-family:inherit;outline:none;transition:border-color .15s}
+.cta-form input:focus{border-color:rgba(14,165,233,.5)}
+.cta-form input::placeholder{color:var(--muted)}
+.cta-btn{padding:14px 24px;border-radius:10px;border:none;
+  background:linear-gradient(135deg,var(--teal),var(--blue));
+  color:#fff;font-size:.95rem;font-weight:600;cursor:pointer;
+  white-space:nowrap;transition:opacity .15s;flex-shrink:0}
+.cta-btn:hover{opacity:.85}
+.cta-btn:disabled{opacity:.5;cursor:default}
+.cta-msg{font-size:.82rem;margin-top:10px;min-height:20px;color:var(--green)}
+.social-proof{font-size:.8rem;color:var(--muted);margin-top:8px}
+
+/* fake crowd ticker */
+.ticker{display:flex;gap:24px;margin-top:60px;flex-wrap:wrap;justify-content:center}
+.tick-card{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:12px 20px;display:flex;align-items:center;gap:12px;font-size:.82rem}
+.tick-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.tick-name{font-weight:500}
+.tick-label{color:var(--muted)}
+.tick-val{font-family:'DM Mono',monospace;font-size:.75rem;padding:3px 8px;border-radius:5px;font-weight:500}
+.lv-low{background:rgba(16,185,129,.15);color:#10b981}
+.lv-moderate{background:rgba(245,158,11,.12);color:#f59e0b}
+.lv-high{background:rgba(249,115,22,.12);color:#f97316}
+.lv-very{background:rgba(239,68,68,.12);color:#ef4444}
+
+/* ─── FEATURES ─── */
+.features{padding:100px 24px;max-width:1100px;margin:0 auto}
+.section-eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--teal);margin-bottom:12px;text-align:center}
+.section-title{font-family:'DM Serif Display',Georgia,serif;font-size:clamp(1.8rem,4vw,2.8rem);
+  text-align:center;line-height:1.2;margin-bottom:60px;max-width:600px;margin-left:auto;margin-right:auto}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+.feat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  padding:28px 28px 32px;position:relative;overflow:hidden;transition:border-color .2s}
+.feat-card:hover{border-color:rgba(14,165,233,.25)}
+.feat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--teal),transparent);opacity:0;transition:opacity .2s}
+.feat-card:hover::before{opacity:1}
+.feat-icon{font-size:2rem;margin-bottom:16px}
+.feat-name{font-size:1.05rem;font-weight:600;margin-bottom:10px}
+.feat-desc{font-size:.9rem;color:var(--muted);line-height:1.7}
+
+/* ─── SOCIAL PROOF / PROBLEM ─── */
+.problem{padding:80px 24px;background:var(--surface);border-top:1px solid var(--border);
+  border-bottom:1px solid var(--border)}
+.problem-inner{max-width:900px;margin:0 auto;text-align:center}
+.problem-inner blockquote{font-family:'DM Serif Display',Georgia,serif;
+  font-size:clamp(1.4rem,3.5vw,2.2rem);line-height:1.4;font-style:italic;
+  color:rgba(226,234,244,.85);margin-bottom:24px;max-width:720px;margin-left:auto;margin-right:auto}
+.problem-inner cite{font-size:.85rem;color:var(--muted);display:block}
+.stat-row{display:flex;gap:40px;justify-content:center;flex-wrap:wrap;margin-top:48px}
+.stat{text-align:center}
+.stat-n{font-family:'DM Serif Display',Georgia,serif;font-size:2.8rem;
+  background:linear-gradient(135deg,var(--teal),var(--blue));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.stat-label{font-size:.85rem;color:var(--muted);margin-top:4px;max-width:140px}
+
+/* ─── HOW IT WORKS ─── */
+.how{padding:100px 24px;max-width:800px;margin:0 auto}
+.steps{display:flex;flex-direction:column;gap:0}
+.step{display:flex;gap:24px;padding:28px 0;border-bottom:1px solid var(--border)}
+.step:last-child{border-bottom:none}
+.step-num{width:36px;height:36px;border-radius:50%;
+  background:linear-gradient(135deg,var(--teal),var(--blue));
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.875rem;
+  flex-shrink:0;margin-top:2px}
+.step-body h3{font-size:1rem;font-weight:600;margin-bottom:6px}
+.step-body p{font-size:.9rem;color:var(--muted);line-height:1.7}
+
+/* ─── BOTTOM CTA ─── */
+.bottom-cta{padding:100px 24px;text-align:center}
+.bottom-cta h2{font-family:'DM Serif Display',Georgia,serif;font-size:clamp(2rem,5vw,3.5rem);
+  line-height:1.1;margin-bottom:16px;
+  background:linear-gradient(160deg,#fff 50%,rgba(56,189,248,.6));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.bottom-cta p{color:var(--muted);font-size:1rem;margin-bottom:36px}
+
+/* ─── FOOTER ─── */
+footer{padding:32px 48px;border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;font-size:.8rem;color:var(--muted)}
+.footer-logo{font-weight:700;color:var(--text)}
+
+@media(max-width:640px){
+  nav{padding:0 20px} .hero{padding:100px 20px 60px}
+  .cta-form{flex-direction:column} footer{flex-direction:column;gap:12px;text-align:center}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <div class="logo-pulse"></div>
+    TraveltonPulse
+  </div>
+  <a class="nav-cta" href="#waitlist">Get early access</a>
+</nav>
+
+<!-- ─── HERO ─── -->
+<section class="hero">
+  <div class="badge"><span class="badge-dot"></span>Launching Soon · Tokyo Edition</div>
+  <h1>Stop guessing.<br/><em>Start going.</em></h1>
+  <p class="hero-sub">
+    AI crowd forecasts and hidden-gem discovery for Tokyo.
+    Know exactly when to visit, where to go instead — and help local communities thrive.
+  </p>
+
+  <form class="cta-form" id="hero-form" onsubmit="joinWaitlist(event,'hero')">
+    <input type="email" id="hero-email" placeholder="your@email.com" required/>
+    <button type="submit" class="cta-btn" id="hero-btn">Join the waitlist →</button>
+  </form>
+  <div class="cta-msg" id="hero-msg"></div>
+  <div class="social-proof" id="social-proof">Be the first to know when we launch.</div>
+
+  <!-- Live crowd ticker simulation -->
+  <div class="ticker">
+    <div class="tick-card">
+      <div class="tick-dot" style="background:#ef4444"></div>
+      <span class="tick-name">Senso-ji</span>
+      <span class="tick-label">10:00</span>
+      <span class="tick-val lv-very">Very High</span>
+    </div>
+    <div class="tick-card">
+      <div class="tick-dot" style="background:#f59e0b"></div>
+      <span class="tick-name">Meiji Jingu</span>
+      <span class="tick-label">10:00</span>
+      <span class="tick-val lv-high">High</span>
+    </div>
+    <div class="tick-card">
+      <div class="tick-dot" style="background:#10b981"></div>
+      <span class="tick-name">Nezu Shrine</span>
+      <span class="tick-label">10:00</span>
+      <span class="tick-val lv-low">Low</span>
+    </div>
+    <div class="tick-card">
+      <div class="tick-dot" style="background:#10b981"></div>
+      <span class="tick-name">Yanaka Ginza</span>
+      <span class="tick-label">10:00</span>
+      <span class="tick-val lv-low">Low</span>
+    </div>
+  </div>
+</section>
+
+<!-- ─── PROBLEM ─── -->
+<section class="problem">
+  <div class="problem-inner">
+    <blockquote>"Kyoto residents can't leave their houses on weekends. Mt. Fuji capped entries. Boracay closed. The line between attraction and affliction is now just tourist numbers."</blockquote>
+    <cite>— The overtourism problem, playing out across APAC</cite>
+    <div class="stat-row">
+      <div class="stat">
+        <div class="stat-n">73%</div>
+        <div class="stat-label">of travellers wish they'd visited a different time</div>
+      </div>
+      <div class="stat">
+        <div class="stat-n">¥0</div>
+        <div class="stat-label">economic benefit reaching hidden-gem neighbourhoods</div>
+      </div>
+      <div class="stat">
+        <div class="stat-n">3 min</div>
+        <div class="stat-label">to get a crowd-smart itinerary with Pulse</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FEATURES ─── -->
+<section class="features" id="features">
+  <div class="section-eyebrow">What Pulse does</div>
+  <div class="section-title">The smarter way to plan your Tokyo visit</div>
+  <div class="feat-grid">
+    <div class="feat-card">
+      <div class="feat-icon">📊</div>
+      <div class="feat-name">Crowd forecasts before you go</div>
+      <p class="feat-desc">See hourly crowd predictions for every major attraction. No more arriving at Senso-ji at 11am on a Saturday to find a wall of people.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">💎</div>
+      <div class="feat-name">Hidden gems, AI-matched to your vibe</div>
+      <p class="feat-desc">Our agent finds comparable spots with 70–90% fewer visitors — matched by category, atmosphere, and distance. Same experience, without the queue.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🌱</div>
+      <div class="feat-name">Your visit, their livelihood</div>
+      <p class="feat-desc">Every recommendation toward a hidden gem redirects spend to a local neighbourhood. Pulse shows you the community impact of your choices — in real yen.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─── HOW IT WORKS ─── -->
+<section class="how">
+  <div class="section-eyebrow" style="text-align:left">How it works</div>
+  <div class="section-title" style="text-align:left;margin-left:0;margin-right:0;max-width:none">Ask. Get a crowd-aware answer. Go.</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h3>Ask in plain language</h3>
+        <p>"Should I visit Senso-ji tomorrow at 10am?" Pulse understands natural time references, implicit dates, and multi-stop itinerary requests.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h3>Pulse checks the forecast</h3>
+        <p>Gemini-powered AI fetches predicted crowd levels, peak hours, and quieter windows from our crowd model — and explains the reasoning behind every number.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h3>Get a concrete recommendation</h3>
+        <p>"Very High at 10am — try 7am instead. Or visit Nezu Shrine (25 min away, similar torii gates, currently Low)." Specific times. Specific alternatives. Zero guesswork.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── BOTTOM CTA ─── -->
+<section class="bottom-cta" id="waitlist">
+  <h2>Be there before<br/>everyone else is.</h2>
+  <p>Join the waitlist for early access to TraveltonPulse.</p>
+  <form class="cta-form" id="bottom-form" onsubmit="joinWaitlist(event,'bottom')" style="justify-content:center;margin:0 auto">
+    <input type="email" id="bottom-email" placeholder="your@email.com" required/>
+    <button type="submit" class="cta-btn" id="bottom-btn">Get early access →</button>
+  </form>
+  <div class="cta-msg" id="bottom-msg"></div>
+</section>
+
+<footer>
+  <span class="footer-logo">TraveltonPulse</span>
+  <span>Part of the <a href="https://travelton.axocloud.org" style="color:var(--teal);text-decoration:none">Travelton</a> family · Built by Albin Ng</span>
+  <span>Crowd data is synthetic, modelled on real visitation patterns.</span>
+</footer>
+
+<script>
+async function joinWaitlist(e, which) {
+  e.preventDefault();
+  const emailEl = document.getElementById(which + '-email');
+  const btnEl = document.getElementById(which + '-btn');
+  const msgEl = document.getElementById(which + '-msg');
+  const email = emailEl.value.trim();
+  if (!email) return;
+  btnEl.disabled = true;
+  btnEl.textContent = '…';
+  try {
+    const r = await fetch('/subscribe', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({email})
+    });
+    const j = await r.json();
+    if (j.ok) {
+      msgEl.textContent = j.message + (j.position > 1 ? ` You're #${j.position} on the list.` : '');
+      emailEl.value = '';
+      const sp = document.getElementById('social-proof');
+      if (sp && j.position > 0) sp.textContent = `${j.position} people on the waitlist.`;
+    } else {
+      msgEl.style.color = '#ef4444';
+      msgEl.textContent = j.message;
+    }
+  } catch(err) {
+    msgEl.style.color = '#ef4444';
+    msgEl.textContent = 'Something went wrong — try again.';
+  }
+  btnEl.disabled = false;
+  btnEl.textContent = which === 'hero' ? 'Join the waitlist →' : 'Get early access →';
+}
+
+// Live-ish stats
+(async () => {
+  try {
+    const r = await fetch('/api/stats');
+    const d = await r.json();
+    if (d.users > 0) {
+      const sp = document.getElementById('social-proof');
+      if (sp) sp.textContent = `${d.users} people already on the waitlist.`;
+    }
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>

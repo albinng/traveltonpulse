@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>TraveltonPulse — Tokyo Crowd Intelligence</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#050c1a;--surface:#0a1628;--card:#0f1e35;--border:rgba(255,255,255,0.07);
+  --teal:#0ea5e9;--teal-l:#38bdf8;--blue:#3b82f6;--green:#10b981;--yellow:#f59e0b;--red:#ef4444;
+  --text:#e2eaf4;--muted:rgba(226,234,244,0.45);--r:12px;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ─── NAV ─── */
+nav{display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;height:56px;background:rgba(5,12,26,.9);
+  border-bottom:1px solid var(--border);backdrop-filter:blur(20px);flex-shrink:0;z-index:50}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1rem;letter-spacing:-.01em}
+.logo-dot{width:10px;height:10px;border-radius:50%;background:var(--teal);
+  box-shadow:0 0 8px var(--teal);animation:pulse-dot 2s ease-in-out infinite}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(.8)}}
+.nav-tabs{display:flex;gap:4px}
+.tab{padding:6px 16px;border-radius:6px;border:none;cursor:pointer;font-size:.875rem;font-weight:500;
+  background:transparent;color:var(--muted);transition:all .15s}
+.tab.active{background:rgba(14,165,233,.15);color:var(--teal)}
+.tab:hover:not(.active){color:var(--text);background:rgba(255,255,255,.05)}
+.nav-right{display:flex;align-items:center;gap:10px;font-size:.875rem}
+#user-name{color:var(--muted)}
+#logout-btn{padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;
+  color:var(--muted);cursor:pointer;font-size:.8rem;transition:all .15s}
+#logout-btn:hover{color:var(--text);border-color:rgba(255,255,255,.15)}
+
+/* ─── PANELS ─── */
+main{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.panel{display:none;flex:1;overflow:hidden}
+.panel.active{display:flex}
+
+/* ─── CHAT PANEL ─── */
+#chat-panel{flex-direction:column}
+.chat-messages{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:12px}
+.chat-messages::-webkit-scrollbar{width:4px}
+.chat-messages::-webkit-scrollbar-track{background:transparent}
+.chat-messages::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+.msg{max-width:680px;line-height:1.6}
+.msg.user{align-self:flex-end;background:linear-gradient(135deg,var(--teal),var(--blue));
+  color:#fff;padding:12px 16px;border-radius:16px 16px 4px 16px;font-size:.9rem}
+.msg.assistant{align-self:flex-start;background:var(--card);border:1px solid var(--border);
+  padding:14px 18px;border-radius:4px 16px 16px 16px;font-size:.9rem}
+.msg.assistant h2,.msg.assistant h3{font-size:.95rem;margin-bottom:6px;color:var(--teal-l)}
+.msg.assistant strong{color:var(--teal-l)}
+.msg.assistant ul{padding-left:1.2em;margin:6px 0}
+.msg.assistant li{margin:3px 0}
+.msg.assistant p{margin:4px 0}
+.tools-badge{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tool-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;
+  background:rgba(14,165,233,.12);color:var(--teal-l);font-size:.75rem;font-family:'DM Mono',monospace;
+  border:1px solid rgba(14,165,233,.2)}
+.thinking{display:inline-flex;gap:4px;align-items:center}
+.thinking span{width:6px;height:6px;border-radius:50%;background:var(--teal);
+  animation:bounce 1.2s ease-in-out infinite}
+.thinking span:nth-child(2){animation-delay:.2s}
+.thinking span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+
+.chat-suggestions{padding:0 24px 8px;display:flex;gap:8px;flex-wrap:wrap}
+.sug-btn{padding:7px 13px;border-radius:20px;border:1px solid var(--border);background:var(--card);
+  color:var(--muted);cursor:pointer;font-size:.8rem;transition:all .15s;white-space:nowrap}
+.sug-btn:hover{color:var(--text);border-color:rgba(14,165,233,.4);background:rgba(14,165,233,.06)}
+
+.chat-input-bar{padding:14px 24px;border-top:1px solid var(--border);display:flex;gap:10px;flex-shrink:0}
+#chat-input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;color:var(--text);font-size:.9rem;font-family:inherit;resize:none;
+  min-height:44px;max-height:120px;outline:none;transition:border-color .15s;line-height:1.4}
+#chat-input:focus{border-color:rgba(14,165,233,.4)}
+#chat-input::placeholder{color:var(--muted)}
+#send-btn{padding:0 20px;border-radius:10px;border:none;
+  background:linear-gradient(135deg,var(--teal),var(--blue));
+  color:#fff;font-size:.875rem;font-weight:600;cursor:pointer;transition:opacity .15s;flex-shrink:0}
+#send-btn:hover{opacity:.85}
+#send-btn:disabled{opacity:.4;cursor:default}
+
+/* ─── DASHBOARD PANEL ─── */
+#dash-panel{flex-direction:row;gap:0;overflow:hidden}
+.dash-col{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+.dash-col:first-child{border-right:1px solid var(--border);max-width:340px}
+.dash-col::-webkit-scrollbar{width:4px}
+.dash-col::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:2px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.card-title{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--muted);margin-bottom:12px}
+
+/* leaderboard */
+.lb-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.lb-row:last-child{border-bottom:none}
+.lb-bar-wrap{flex:1;background:rgba(255,255,255,.05);border-radius:4px;height:6px;overflow:hidden}
+.lb-bar{height:100%;border-radius:4px;transition:width .6s ease}
+.lb-name{font-size:.82rem;font-weight:500;min-width:160px}
+.lb-label{font-size:.72rem;font-weight:600;min-width:68px;text-align:right}
+.crowd-low{background:var(--green);color:var(--green)}
+.crowd-moderate{background:var(--yellow);color:var(--yellow)}
+.crowd-high{background:#f97316;color:#f97316}
+.crowd-very-high{background:var(--red);color:var(--red)}
+.tier-gem::after{content:'GEM';font-size:.6rem;font-weight:700;padding:1px 5px;border-radius:3px;
+  background:rgba(16,185,129,.15);color:var(--green);margin-left:4px;vertical-align:middle}
+
+/* chart */
+.chart-wrap{position:relative;height:200px}
+
+/* impact card */
+.impact-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.impact-stat{background:rgba(255,255,255,.03);border-radius:8px;padding:12px;text-align:center}
+.impact-stat-val{font-size:1.4rem;font-weight:700;background:linear-gradient(135deg,var(--teal),var(--blue));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.impact-stat-label{font-size:.72rem;color:var(--muted);margin-top:3px}
+.slider-wrap{margin-top:10px}
+.slider-wrap label{font-size:.8rem;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--teal);cursor:pointer}
+
+/* ─── AUTH OVERLAY ─── */
+#auth-overlay{position:fixed;inset:0;background:rgba(5,12,26,.95);z-index:100;
+  display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px)}
+.auth-box{background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:32px 36px;width:100%;max-width:400px}
+.auth-title{font-size:1.4rem;font-weight:700;margin-bottom:4px}
+.auth-sub{color:var(--muted);font-size:.875rem;margin-bottom:24px}
+.auth-tabs{display:flex;gap:0;border-radius:8px;overflow:hidden;border:1px solid var(--border);margin-bottom:20px}
+.auth-tab{flex:1;padding:8px;text-align:center;cursor:pointer;font-size:.875rem;font-weight:500;
+  background:transparent;border:none;color:var(--muted);transition:all .15s}
+.auth-tab.active{background:rgba(14,165,233,.15);color:var(--teal)}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:5px}
+.field input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:10px 12px;color:var(--text);font-family:inherit;font-size:.9rem;outline:none;transition:border-color .15s}
+.field input:focus{border-color:rgba(14,165,233,.4)}
+.auth-btn{width:100%;padding:12px;border-radius:8px;border:none;
+  background:linear-gradient(135deg,var(--teal),var(--blue));
+  color:#fff;font-size:.9rem;font-weight:600;cursor:pointer;transition:opacity .15s;margin-top:4px}
+.auth-btn:hover{opacity:.85}
+.auth-err{color:var(--red);font-size:.8rem;margin-top:6px;min-height:18px}
+.auth-skip{text-align:center;margin-top:14px;font-size:.8rem;color:var(--muted)}
+.auth-skip a{color:var(--teal);cursor:pointer;text-decoration:none}
+.auth-skip a:hover{text-decoration:underline}
+
+/* ─── WELCOME MSG ─── */
+.welcome-msg{background:linear-gradient(135deg,rgba(14,165,233,.08),rgba(59,130,246,.06));
+  border:1px solid rgba(14,165,233,.15);border-radius:12px;padding:20px 24px;align-self:flex-start;
+  max-width:600px}
+.welcome-msg h2{font-size:1.05rem;color:var(--teal-l);margin-bottom:8px}
+.welcome-msg p{font-size:.875rem;color:var(--muted);line-height:1.7}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    TraveltonPulse
+  </div>
+  <div class="nav-tabs">
+    <button class="tab active" onclick="switchTab('chat')">Chat</button>
+    <button class="tab" onclick="switchTab('dash')">Dashboard</button>
+  </div>
+  <div class="nav-right">
+    <span id="user-name"></span>
+    <button id="logout-btn" onclick="logout()" style="display:none">Sign out</button>
+  </div>
+</nav>
+
+<main>
+  <!-- CHAT PANEL -->
+  <section id="chat-panel" class="panel active">
+    <div class="chat-messages" id="chat-messages">
+      <div class="msg assistant welcome-msg">
+        <h2>Welcome to Pulse</h2>
+        <p>I'm your crowd-aware Tokyo travel advisor. Ask me about any attraction — I'll tell you
+        when crowds peak, the best time windows to visit, and quieter alternatives nearby.</p>
+      </div>
+    </div>
+    <div class="chat-suggestions" id="suggestions">
+      <button class="sug-btn" onclick="suggest(this)">Should I visit Senso-ji tomorrow morning?</button>
+      <button class="sug-btn" onclick="suggest(this)">Plan my morning avoiding crowds</button>
+      <button class="sug-btn" onclick="suggest(this)">Find a quiet alternative to Shibuya Crossing</button>
+      <button class="sug-btn" onclick="suggest(this)">When is teamLab Planets least busy?</button>
+    </div>
+    <div class="chat-input-bar">
+      <textarea id="chat-input" placeholder="Ask about any Tokyo attraction…" rows="1"
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </section>
+
+  <!-- DASHBOARD PANEL -->
+  <section id="dash-panel" class="panel">
+    <div class="dash-col">
+      <div class="card">
+        <div class="card-title">Today's crowd forecast</div>
+        <div id="leaderboard"></div>
+      </div>
+    </div>
+    <div class="dash-col">
+      <div class="card">
+        <div class="card-title">Hotspot vs hidden gem — hourly load</div>
+        <div class="chart-wrap"><canvas id="compChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Redistribution impact simulator</div>
+        <div class="slider-wrap">
+          <label>
+            <span>Visitors accepting alternatives</span>
+            <span id="slider-val">15%</span>
+          </label>
+          <input type="range" id="impact-slider" min="5" max="25" value="15"
+            oninput="updateImpact(this.value)"/>
+        </div>
+        <div class="impact-grid" id="impact-grid"></div>
+        <p style="font-size:.72rem;color:var(--muted);margin-top:10px">
+          Based on synthetic crowd model. Spend assumption: ¥3,500 avg per redirected visitor.
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- AUTH OVERLAY -->
+<div id="auth-overlay">
+  <div class="auth-box">
+    <div class="auth-title">TraveltonPulse</div>
+    <div class="auth-sub">Crowd intelligence for smarter Tokyo travel</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="authMode('login')">Sign in</button>
+      <button class="auth-tab" onclick="authMode('signup')">Create account</button>
+    </div>
+    <form id="auth-form" onsubmit="submitAuth(event)">
+      <div class="field" id="name-field" style="display:none">
+        <label>Name</label>
+        <input type="text" id="auth-name" placeholder="Your name"/>
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="auth-email" placeholder="you@example.com" required/>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="auth-pw" placeholder="••••••••" required/>
+      </div>
+      <div class="auth-err" id="auth-err"></div>
+      <button type="submit" class="auth-btn" id="auth-submit">Sign in</button>
+    </form>
+    <div class="auth-skip">or <a onclick="skipAuth()">continue as guest</a></div>
+  </div>
+</div>
+
+<script>
+// ─── State ──────────────────────────────────────────────────────────────────
+let chatHistory = [];
+let _authMode = 'login';
+let compChart = null;
+
+// ─── Auth ────────────────────────────────────────────────────────────────────
+async function checkAuth() {
+  try {
+    const r = await fetch('/api/auth/me');
+    if (r.ok) {
+      const u = await r.json();
+      onSignedIn(u);
+    }
+  } catch(e) {}
+}
+
+function authMode(mode) {
+  _authMode = mode;
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', i === (mode==='login'?0:1)));
+  document.getElementById('name-field').style.display = mode === 'signup' ? '' : 'none';
+  document.getElementById('auth-submit').textContent = mode === 'login' ? 'Sign in' : 'Create account';
+  document.getElementById('auth-err').textContent = '';
+}
+
+async function submitAuth(e) {
+  e.preventDefault();
+  const btn = document.getElementById('auth-submit');
+  btn.disabled = true;
+  const fd = new FormData();
+  fd.append('email', document.getElementById('auth-email').value);
+  fd.append('password', document.getElementById('auth-pw').value);
+  if (_authMode === 'signup') fd.append('name', document.getElementById('auth-name').value);
+  const url = _authMode === 'login' ? '/api/auth/login' : '/api/auth/signup';
+  try {
+    const r = await fetch(url, {method:'POST', body: fd});
+    const j = await r.json();
+    if (!r.ok) { document.getElementById('auth-err').textContent = j.detail || 'Error'; btn.disabled = false; return; }
+    const me = await (await fetch('/api/auth/me')).json();
+    onSignedIn(me);
+  } catch(err) {
+    document.getElementById('auth-err').textContent = 'Network error.';
+    btn.disabled = false;
+  }
+}
+
+function onSignedIn(user) {
+  document.getElementById('auth-overlay').style.display = 'none';
+  document.getElementById('user-name').textContent = user.name || user.email;
+  document.getElementById('logout-btn').style.display = '';
+  loadDashboard();
+}
+
+function skipAuth() {
+  document.getElementById('auth-overlay').style.display = 'none';
+  loadDashboard();
+}
+
+async function logout() {
+  await fetch('/api/auth/logout', {method:'POST'});
+  location.reload();
+}
+
+// ─── Tabs ────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (tab==='chat'&&i===0)||(tab==='dash'&&i===1)));
+  document.getElementById('chat-panel').classList.toggle('active', tab === 'chat');
+  document.getElementById('dash-panel').classList.toggle('active', tab === 'dash');
+}
+
+// ─── Chat ─────────────────────────────────────────────────────────────────────
+function autoResize(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function suggest(btn) {
+  document.getElementById('chat-input').value = btn.textContent;
+  document.getElementById('suggestions').style.display = 'none';
+  sendMessage();
+}
+
+function appendMsg(role, text, tools) {
+  const box = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  if (role === 'assistant') {
+    div.innerHTML = mdToHtml(text);
+    if (tools && tools.length) {
+      const badges = document.createElement('div');
+      badges.className = 'tools-badge';
+      tools.forEach(t => { const c = document.createElement('span'); c.className='tool-chip'; c.textContent='⚡ '+t; badges.appendChild(c); });
+      div.appendChild(badges);
+    }
+  } else {
+    div.textContent = text;
+  }
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+function mdToHtml(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>')
+    .replace(/\n\n/g, '<br/><br/>')
+    .replace(/\n/g, '<br/>');
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  input.style.height = '';
+  document.getElementById('send-btn').disabled = true;
+
+  appendMsg('user', msg);
+  chatHistory.push({role:'user', content: msg});
+
+  const thinking = appendMsg('assistant', '');
+  thinking.innerHTML = '<div class="thinking"><span></span><span></span><span></span></div>';
+
+  try {
+    const r = await fetch('/api/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message: msg, history: chatHistory.slice(-10)}),
+    });
+    const j = await r.json();
+    thinking.innerHTML = mdToHtml(j.reply);
+    if (j.tools_used && j.tools_used.length) {
+      const badges = document.createElement('div');
+      badges.className = 'tools-badge';
+      j.tools_used.forEach(t => {
+        const c = document.createElement('span'); c.className='tool-chip'; c.textContent='⚡ '+t; badges.appendChild(c);
+      });
+      thinking.appendChild(badges);
+    }
+    chatHistory.push({role:'model', content: j.reply});
+  } catch(e) {
+    thinking.textContent = 'Something went wrong. Please try again.';
+  }
+  document.getElementById('send-btn').disabled = false;
+  document.getElementById('chat-messages').scrollTop = 99999;
+}
+
+// ─── Dashboard ────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const r = await fetch('/api/dashboard');
+  const d = await r.json();
+
+  // Leaderboard
+  const lb = document.getElementById('leaderboard');
+  lb.innerHTML = '';
+  d.leaderboard.forEach(row => {
+    const cls = row.peak_label.toLowerCase().replace(' ','-');
+    const isGem = row.tier === 'hidden_gem';
+    lb.innerHTML += `
+      <div class="lb-row">
+        <span class="lb-name${isGem?' tier-gem':''}">${row.name}</span>
+        <div class="lb-bar-wrap">
+          <div class="lb-bar crowd-${cls}" style="width:${row.peak_crowd}%;background:var(--${cls==='low'?'green':cls==='moderate'?'yellow':cls==='high'?'orange':'red'})"></div>
+        </div>
+        <span class="lb-label crowd-${cls}" style="color:var(--${cls==='low'?'green':cls==='moderate'?'yellow':cls==='high'?'orange':'red'})">${row.peak_label}</span>
+      </div>`;
+  });
+
+  // Comparison chart
+  const comp = d.comparison;
+  const hours = comp.hotspot.map(r => r.hour + ':00');
+  const hotData = comp.hotspot.map(r => r.predicted_crowd_index);
+  const gemData = comp.gem.map(r => r.predicted_crowd_index);
+
+  if (compChart) compChart.destroy();
+  const ctx = document.getElementById('compChart').getContext('2d');
+  compChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: hours,
+      datasets:[
+        {label: comp.hotspot_name, data: hotData,
+          borderColor:'#ef4444', backgroundColor:'rgba(239,68,68,.08)',
+          fill:true, tension:.4, pointRadius:2},
+        {label: comp.gem_name, data: gemData,
+          borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.08)',
+          fill:true, tension:.4, pointRadius:2},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#e2eaf4',font:{size:11}}}},
+      scales:{
+        x:{ticks:{color:'rgba(226,234,244,.45)',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{min:0,max:100,ticks:{color:'rgba(226,234,244,.45)',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'},
+           title:{display:true,text:'Crowd index',color:'rgba(226,234,244,.3)',font:{size:10}}},
+      }
+    }
+  });
+
+  // Impact (initial load at 15%)
+  updateImpact(15);
+}
+
+async function updateImpact(pct) {
+  document.getElementById('slider-val').textContent = pct + '%';
+  const r = await fetch(`/api/impact?redirect_pct=${pct}`);
+  const d = await r.json();
+  const fmt = n => n >= 1000 ? '¥' + (n/1000).toFixed(0) + 'k' : n;
+  document.getElementById('impact-grid').innerHTML = `
+    <div class="impact-stat">
+      <div class="impact-stat-val">${d.hotspot_crowd_reduction}%</div>
+      <div class="impact-stat-label">Peak crowd reduction at hotspots</div>
+    </div>
+    <div class="impact-stat">
+      <div class="impact-stat-val">${d.visitors_to_gems}</div>
+      <div class="impact-stat-label">Visitors shifted to hidden gems</div>
+    </div>
+    <div class="impact-stat">
+      <div class="impact-stat-val">${fmt(d.spend_redirected_jpy)}</div>
+      <div class="impact-stat-label">Spend redirected to local districts</div>
+    </div>
+    <div class="impact-stat">
+      <div class="impact-stat-val">${pct}%</div>
+      <div class="impact-stat-label">Adoption scenario</div>
+    </div>`;
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+checkAuth();
+</script>
+</body>
+</html>
