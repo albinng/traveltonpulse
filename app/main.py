@@ -1,12 +1,13 @@
 """TraveltonPulse — crowd-aware travel intelligence.
 
 Serves both the API and the SPA frontend.
-Set GOOGLE_API_KEY to enable live Gemini agent responses.
+Set GOOGLE_CLOUD_PROJECT (Vertex AI) to enable live Gemini agent responses.
 """
 from __future__ import annotations
 
 import json
 import os
+import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date, datetime
 from pathlib import Path
@@ -17,11 +18,11 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import db, auth
+from . import db, auth, bigquery
 from .data import (
     ATTRACTIONS,
     find_alternatives,
-    get_forecast,
+    get_forecast as _local_get_forecast,
     get_daily_peak,
     best_hours,
     hourly_comparison,
@@ -31,7 +32,17 @@ from .data import (
 )
 
 STATIC = Path(__file__).parent / "static"
-GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY", "")
+LANDING_HTML = Path(__file__).parent / "landing.html"
+GOOGLE_CLOUD_PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT", "")
+GOOGLE_CLOUD_LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+
+
+def get_forecast(attraction_id: str, target_date: date) -> list[dict]:
+    """Hourly forecast for an attraction: BigQuery-backed, falls back to the
+    local synthetic engine if BigQuery is unavailable or unseeded."""
+    rows = bigquery.get_forecast(attraction_id, target_date)
+    return rows if rows is not None else _local_get_forecast(attraction_id, target_date)
 
 SYSTEM_PROMPT = """You are Pulse, Travelton's crowd-aware travel advisor for Tokyo.
 You help travellers decide when to visit attractions and discover quieter alternatives.
@@ -115,58 +126,56 @@ def _run_tool(name: str, args: dict) -> Any:
 
 
 def _run_gemini_chat(message: str, history: list[dict]) -> tuple[str, list[str]]:
-    """Run Gemini function-calling loop. Returns (reply_text, tool_names_used)."""
-    import google.generativeai as genai  # type: ignore
+    """Run Gemini (Vertex AI) function-calling loop. Returns (reply_text, tool_names_used)."""
+    from google import genai
+    from google.genai import types
 
-    genai.configure(api_key=GOOGLE_API_KEY)
-    model = genai.GenerativeModel(
-        model_name="gemini-2.0-flash-exp",
-        tools=_TOOLS_SPEC,
-        system_instruction=SYSTEM_PROMPT,
+    client = genai.Client(
+        vertexai=True, project=GOOGLE_CLOUD_PROJECT, location=GOOGLE_CLOUD_LOCATION,
     )
+    tool = types.Tool(function_declarations=[
+        types.FunctionDeclaration(name=t["name"], description=t["description"], parameters=t["parameters"])
+        for t in _TOOLS_SPEC
+    ])
+    config = types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, tools=[tool])
 
-    def _convert_history(h):
-        out = []
-        for msg in h:
-            role = msg.get("role", "user")
-            content = msg.get("content", "")
-            out.append({"role": role, "parts": [{"text": content}]})
-        return out
-
-    chat = model.start_chat(history=_convert_history(history))
-    response = chat.send_message(message)
+    contents: list[types.Content] = []
+    for msg in history:
+        role = "model" if msg.get("role") == "model" else "user"
+        contents.append(types.Content(role=role, parts=[types.Part(text=msg.get("content", ""))]))
+    contents.append(types.Content(role="user", parts=[types.Part(text=message)]))
 
     tools_used: list[str] = []
     max_rounds = 5
+    final_parts: list[types.Part] = []
     for _ in range(max_rounds):
-        candidate = response.candidates[0]
-        parts = candidate.content.parts
+        response = client.models.generate_content(model=GEMINI_MODEL, contents=contents, config=config)
+        model_content = response.candidates[0].content
+        final_parts = model_content.parts
+        contents.append(model_content)
 
-        fn_parts = [p for p in parts if hasattr(p, "function_call") and p.function_call.name]
+        fn_parts = [p for p in final_parts if p.function_call and p.function_call.name]
         if not fn_parts:
             break
 
-        tool_responses = []
+        response_parts = []
         for p in fn_parts:
             fc = p.function_call
             tools_used.append(fc.name)
             result = _run_tool(fc.name, dict(fc.args))
-            tool_responses.append(
-                genai.protos.Part(
-                    function_response=genai.protos.FunctionResponse(
-                        name=fc.name,
-                        response={"result": json.dumps(result, default=str)},
-                    )
+            response_parts.append(types.Part(
+                function_response=types.FunctionResponse(
+                    name=fc.name, response={"result": json.dumps(result, default=str)},
                 )
-            )
-        response = chat.send_message(tool_responses)
+            ))
+        contents.append(types.Content(role="user", parts=response_parts))
 
-    text_parts = [p.text for p in response.candidates[0].content.parts if hasattr(p, "text") and p.text]
+    text_parts = [p.text for p in final_parts if p.text]
     return "\n".join(text_parts) or "Sorry, I couldn't generate a response.", tools_used
 
 
 def _mock_chat(message: str) -> tuple[str, list[str]]:
-    """Deterministic mock reply used when no GOOGLE_API_KEY is set."""
+    """Deterministic mock reply used for guests or when Vertex AI is unconfigured."""
     msg_lower = message.lower()
     # Try to find an attraction mentioned
     a = None
@@ -219,6 +228,13 @@ async def lifespan(_app: FastAPI):
     # Ensure DB tables exist on startup
     with db.get_db():
         pass
+    if bigquery.enabled():
+        try:
+            bigquery.ensure_schema()
+            bigquery.seed_attractions(ATTRACTIONS)
+            bigquery.seed_forecast_window(_local_get_forecast, ATTRACTIONS)
+        except Exception:
+            pass  # BigQuery unavailable — forecast reads fall back to the local engine
     yield
 
 
@@ -342,7 +358,8 @@ class ChatRequest(BaseModel):
 
 @app.post("/api/chat")
 def chat(req: ChatRequest, tp_session: str | None = Cookie(default=None)):
-    if GOOGLE_API_KEY:
+    user = auth.get_user_from_token(tp_session)
+    if user and GOOGLE_CLOUD_PROJECT:
         try:
             reply, tools = _run_gemini_chat(req.message, req.history)
         except Exception as exc:
@@ -352,11 +369,34 @@ def chat(req: ChatRequest, tp_session: str | None = Cookie(default=None)):
     return {"reply": reply, "tools_used": tools}
 
 
-# ── Stats ─────────────────────────────────────────────────────────────────────
+# ── Landing page + waitlist ───────────────────────────────────────────────────
+
+@app.get("/", response_class=HTMLResponse)
+def landing():
+    return HTMLResponse(LANDING_HTML.read_text())
+
+
+class Lead(BaseModel):
+    email: str
+
+
+@app.post("/subscribe")
+def subscribe(body: Lead):
+    email = body.email.strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(400, "Invalid email.")
+    with db.get_db() as conn:
+        try:
+            conn.execute("INSERT INTO leads (email) VALUES (?)", (email,))
+            count = conn.execute("SELECT COUNT(*) FROM leads").fetchone()[0]
+            return {"ok": True, "message": "You're on the list!", "position": count}
+        except sqlite3.IntegrityError:
+            return {"ok": True, "message": "You're already on the list!", "position": 0}
+
 
 @app.get("/api/stats")
 def stats():
-    return {"users": db.user_count(), "goal": 500}
+    return {"users": db.lead_count(), "goal": 100}
 
 
 # ── Health ────────────────────────────────────────────────────────────────────
@@ -368,4 +408,4 @@ def health():
 
 # ── Static SPA (must be last) ─────────────────────────────────────────────────
 
-app.mount("/", StaticFiles(directory=str(STATIC), html=True), name="static")
+app.mount("/app", StaticFiles(directory=str(STATIC), html=True), name="static")

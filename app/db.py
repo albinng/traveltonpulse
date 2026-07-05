@@ -20,6 +20,11 @@ def _init(conn: sqlite3.Connection):
             user_id     INTEGER NOT NULL REFERENCES users(id),
             expires_at  DATETIME NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS leads (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            email       TEXT UNIQUE NOT NULL,
+            ts          DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
     """)
     conn.commit()
 
@@ -57,3 +62,8 @@ def query_all(sql: str, params=()):
 def user_count() -> int:
     with get_db() as conn:
         return conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+
+
+def lead_count() -> int:
+    with get_db() as conn:
+        return conn.execute("SELECT COUNT(*) FROM leads").fetchone()[0]

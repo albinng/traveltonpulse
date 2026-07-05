@@ -1,7 +1,5 @@
 __pycache__/
 *.pyc
 .venv/
-landing/.venv/
 data/*.db
-landing/leads.db
 .env
