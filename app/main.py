@@ -255,7 +255,7 @@ def signup(response: Response,
             "INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)",
             (email, name.strip() or email.split("@")[0], auth.hash_password(password)),
         )
-        token = auth.create_session(cur.lastrowid)
+        token = auth.create_session(cur.lastrowid, conn)
     response.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=86400 * 30)
     return {"ok": True}
 
@@ -267,7 +267,8 @@ def login(response: Response,
     user = db.query_one("SELECT * FROM users WHERE email = ?", (email,))
     if not user or not auth.verify_password(password, user["password_hash"]):
         raise HTTPException(401, "Wrong email or password.")
-    token = auth.create_session(user["id"])
+    with db.get_db() as conn2:
+        token = auth.create_session(user["id"], conn2)
     response.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=86400 * 30)
     return {"ok": True, "name": user["name"]}
 

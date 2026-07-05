@@ -27,12 +27,14 @@ def verify_password(pw: str, stored: str) -> bool:
         return False
 
 
-def create_session(user_id: int) -> str:
+def create_session(user_id: int, conn=None) -> str:
     token = secrets.token_urlsafe(32)
-    db.execute(
-        "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', ?))",
-        (token, user_id, f"+{SESSION_DAYS} days"),
-    )
+    sql = "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', ?))"
+    params = (token, user_id, f"+{SESSION_DAYS} days")
+    if conn is not None:
+        conn.execute(sql, params)
+    else:
+        db.execute(sql, params)
     return token
 
 
